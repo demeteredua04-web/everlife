@@ -1,0 +1,80 @@
+// Builds lots with the browser game's own LotView and writes every mesh (1.1 GB, 3 minutes): node dump.mjs <out folder> [only names that match this]   (current directory: ..)
+import { open } from '../../ts.mjs'; import { createRequire } from 'node:module'; import { join, dirname } from 'node:path'; import { pathToFileURL } from 'node:url'; import { openSync, writeSync, closeSync, writeFileSync, mkdirSync } from 'node:fs';
+const out = process.argv[2], only = new RegExp(process.argv[3] ?? ''); mkdirSync(out, { recursive: true });
+// a canvas that accepts everything and draws nothing
+const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'getImageData' || k === 'createImageData' ? (a, b, w = a, h = b) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }) : k === 'measureText' ? () => ({ width: 10 }) : () => ({ addColorStop() {} })), set: (t, k, v) => ((t[k] = v), true) });
+globalThis.document = { createElement: () => { const c = ctx(); return { width: 1, height: 1, style: {}, getContext: () => c, toDataURL: () => '' }; }, querySelectorAll: () => [] }; globalThis.window ??= { devicePixelRatio: 1 };
+const req = createRequire(join(process.cwd(), 'package.json')), THREE = await import(pathToFileURL(join(dirname(req.resolve('three')), 'three.module.js')).href);
+const copy = THREE.MeshStandardMaterial.prototype.copy; THREE.MeshStandardMaterial.prototype.copy = function (s) { copy.call(this, s); this.src = s; return this; };
+const ts = await open(), { LotView, wallPiece } = await ts.load('/src/render/lotview.ts'), M = await ts.load('/src/render/materials.ts'), { stainedMaterial } = await ts.load('/src/render/icons.ts'), O = await ts.load('/src/data/openings.ts'), W = await ts.load('/src/world/houses.ts'), C = await ts.load('/src/world/churches.ts'), L = await ts.load('/src/world/lot.ts'), S = await ts.load('/src/world/storey.ts'), { shade, rng } = await ts.load('/src/core/util.ts'), { OBJ } = await ts.load('/src/data/objects.ts');
+
+// ---- names of materials ----
+const names = new Map(), kinds = ['matt', 'fa', 'fem', 'fenyes', 'uveg', 'level'], seen = new Set(), cols = c => { if (!c || seen.has(c)) return; seen.add(c); for (const k of kinds) names.set(M.material(k, c), k + '|' + c); names.set(stainedMaterial(c), 'stained|' + c); }, surf = (p, c) => { const k = p + c; if (seen.has(k)) return; seen.add(k); names.set(M.surfaceMaterial(p, c, true), 'floor|' + p + '|' + c); names.set(M.surfaceMaterial(p, c, false), 'wall|' + p + '|' + c); names.set(M.roofMaterial(p, c), 'roof|' + p + '|' + c); };
+for (const c of '#f4eee2 #e2d8c6 #f3efe8 #a8794e #d9cfbf #cfe6ea #b08d57 #2a2522 #5b5650 #5d8a5a #c2384a #dd8fa8 #e6c34a #cfe2e6 #e9dfcd #c8433a #5f8f45 #bcd8de #efe6d4 #a5583f #efe9da #e8ddc8 #6f5139 #6a9649 #5d4433 #557f45'.split(' ')) cols(c); for (const [p, c] of [['beton', '#cbbfa9'], ['tegla', '#b0664a'], ['szonyegpadlo', '#7d9f56'], ['beton', '#cfc8ba'], ['beton', '#6e6d6c']]) surf(p, c);
+const learn = l => { for (const w of Object.values(l.walls)) { surf(w.patternA, w.colorA); surf(w.patternB, w.colorB); const D = L.opening(w); for (const c of [w.color ?? D.color, w.color2 ?? D.color2]) { cols(c); cols(shade(c, 0.1)); } } for (const t of l.tiles) if (t) surf(t.pattern, t.color); const r = l.roof ?? { pattern: 'cserep', color: '#a5583f' }; surf(r.pattern, r.color); surf('lemez', r.color); };
+const nameOf = m => { if (names.has(m)) return names.get(m); if (!m.src) return '?' + m.type; const n = nameOf(m.src), a = m.map, b = m.src.map; let s = n; if (a && b && a !== b) s += `|rep=${a.repeat.x},${a.repeat.y}`; if (m.roughness !== m.src.roughness && !n.startsWith('roof')) s += '|rough=' + m.roughness; if (m.envMapIntensity !== m.src.envMapIntensity) s += '|env=' + m.envMapIntensity; if (m.side !== m.src.side) s += '|2s'; return s; };
+
+// ---- meshes as loose triangles: 8 numbers per corner ----
+const fd = openSync(join(out, 'data.bin'), 'w'); let at = 0; const put = a => { const f = Float32Array.from(a), o = at; writeSync(fd, new Uint8Array(f.buffer)); at += f.length; return [o, f.length]; };
+const soup = (root, skip = new Set()) => {
+  const g = new Map(); root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), v = new THREE.Vector3(), nm = new THREE.Matrix3();
+  const go = o => { if (skip.has(o)) return; if (o.isMesh && !o.isInstancedMesh) { const m = inv.clone().multiply(o.matrixWorld), a = o.geometry.attributes, ix = o.geometry.index, n = ix ? ix.count : a.position.count, k = nameOf(o.material) + (o.castShadow ? ' c' : ' -') + (o.receiveShadow ? 'r' : '-'); let e = g.get(k); if (!e) g.set(k, (e = [])); nm.getNormalMatrix(m); for (let i = 0; i < n; i++) { const q = ix ? ix.getX(i) : i; v.fromBufferAttribute(a.position, q).applyMatrix4(m); e.push(v.x, v.y, v.z); v.fromBufferAttribute(a.normal, q).applyMatrix3(nm).normalize(); e.push(v.x, v.y, v.z, a.uv.getX(q), a.uv.getY(q)); } } for (const c of o.children) go(c); };
+  go(root); return [...g].map(([k, e]) => [k, ...put(e)]);
+};
+const inst = root => root.children.filter(o => o.isInstancedMesh).map(o => { const g = new THREE.Group(); g.add(new THREE.Mesh(o.geometry, o.material)); return { base: soup(g), n: o.count, at: put(o.instanceMatrix.array.slice(0, o.count * 16)), col: o.instanceColor ? put(o.instanceColor.array.slice(0, o.count * 3)) : null, cast: o.castShadow, recv: o.receiveShadow }; });
+const level = (G, skip) => G.children.map(g => ({ off: g.position.toArray(), vis: g.visible, soup: soup(g, skip), inst: inst(g) }));
+
+const cases = []; let nCase = 0; const PEOPLE = [];
+const run = (name, lot, views, opt = {}) => {
+  if (!only.test(name)) return;
+  learn(lot); const stage = { yaw: 0.5, scene: { add() {}, remove() {} }, lampSpots: [] }, v = new LotView(stage, lot), c = { name, lot: JSON.parse(JSON.stringify(lot)), views: [] };
+  c.rooms = Array.from(v.rooms.ids); if (opt.ground) { const T = v.ground.children.filter(o => o.isGroup); c.ground = { soup: soup(v.ground, new Set(T)), inst: inst(v.ground), trees: T.map(t => { const m = new Set(); let n = 0; t.traverse(o => { if (o.isMesh) { m.add(nameOf(o.material)); n += o.geometry.attributes.position.count; } }); return { pos: t.position.toArray(), s: t.scale.x, r: t.rotation.y, mats: [...m], n }; }) }; }
+  if (opt.grass) c.grass = opt.grass.map(d => { v.density = d; v.refreshGrass(); return { d, inst: inst({ children: [v.grass] })[0] }; }); if (opt.floors !== false) c.floors = level(v.floors); c.roofs = level(v.roofs);
+  for (const [mode, yaw, n, outside = false, eye = false, ceil = false] of views) {
+    stage.yaw = yaw; v.showCeiling = ceil; v.mode = mode; v.setView(n, outside, eye); v.setWallMode(mode); if (opt.objects) { v.hidden = new Set(Object.keys(lot.objects).filter((_, i) => i % 7 == c.views.length % 7)); v.syncObjects(); } const F = d => d.parts[0].g.parent, leaves = new Set(v.doors.flatMap(d => d.parts.map(p => p.g))), q = { mode, yaw, n, outside, eye, ceil };
+    if (opt.walls !== false) { q.walls = level(v.walls, leaves); q.doors = v.doors.map(d => ({ x: d.x, z: d.z, parts: d.parts.map(p => ({ soup: soup(p.g) })) })); v.root.updateMatrixWorld(true); }
+    q.roofVis = v.roofs.children.map(g => g.visible); q.floorVis = v.floors.children.map(g => g.visible); q.wallsRoot = v.walls.visible; q.heights = Object.keys(lot.walls).map(k => v.shownHeight(k));
+    if (opt.objects) { q.objects = Object.keys(lot.objects).map(id => { const e = v.objMap.get(id); return { id, lv: v.og.indexOf(e.g.parent), p: e.g.position.toArray(), r: e.g.rotation.y, vis: e.g.visible, low: JSON.parse(e.key)[0] }; }); q.pick = v.pickable.map(g => g.userData.objectId); q.grassVis = v.grass.visible; q.church = v.church ? [v.church.outer.visible, v.church.inner.visible] : [false, false]; q.lamps = stage.lampSpots.map(s => ({ p: s.pos.toArray(), c: s.color, w: s.power })); }
+    if (q.doors?.length) { // people walk past the doors
+      const r = rng(5), w = v.wind.value; q.swing = []; for (let i = 0; i < 24; i++) { const d = v.doors[i % v.doors.length], people = i % 5 == 4 ? [] : [{ x: d.x + r() * 2 - 1, z: d.z + r() * 2 - 1 }, { x: r() * lot.size.w, z: r() * lot.size.d }], dt = i == 7 ? 0.3 : 0.016 + r() * 0.05; const keep = v.mode; v.mode = 'fel'; v.update(dt, people); v.mode = keep; v.root.updateMatrixWorld(true); q.swing.push({ dt, people, d: v.doors.flatMap(d => [d.open, ...d.parts.flatMap(p => { const g = F(d).parent, m = g.matrixWorld.clone().invert().multiply(p.g.matrixWorld), e = m.elements; return [e[12], e[13], e[14], e[0], e[2]]; })]) }); }
+    }
+    c.views.push(q);
+  }
+  if (opt.objects) c.boxes = Object.keys(lot.objects).map(id => { const m = v.objMap.get(id).g.children.find(x => x.userData.objectId), b = m.geometry.parameters; return [...m.position.toArray(), b.width, b.height, b.depth]; });
+  if (opt.piece) { const g = wallPiece(lot), leaves = new Set(); g.traverse(o => { if (o.isGroup && o.parent !== g && o.parent?.parent !== g && o !== g) leaves.add(o); }); c.piece = level(g, leaves); c.pieceDoors = [...leaves].map(o => ({ soup: soup(o) })); }
+  if (opt.objects) { const ids = Object.keys(lot.objects).slice(0, 5); c.nudge = [ids.slice(0, 3), ids.slice(2, 5), []].map((l, i) => { const m = new Map(l.map((id, k) => [id, [0.1 * k - 0.05 + i * 0.01, 0.03 * k]])); v.nudge(m); return { m: [...m], at: ids.map(id => v.objMap.get(id).g.position.toArray()) }; }); }
+  cases.push(c); if (++nCase % 50 == 0) console.log(nCase + ' lots, ' + Math.round((at * 4) / 1e6) + ' MB');
+};
+
+// ---- the lots ----
+const YAWS = [0.1, 0.5, 0.95, 1.57, 2.3, 3.14, 4, 5.3], all = (n = 0) => [['fel', 0.5, n], ['le', 0.5, n], ...YAWS.map(y => ['kivagott', y, n]), ['kivagott', 0.5, n, true], ['kivagott', 2.3, n, false, false, true]], few = [['fel', 0.5, 0], ['le', 0.5, 0], ['kivagott', 0.5, 0], ['kivagott', 3.6, 0]];
+const full = { ground: true, grass: [0.25, 1, 2], objects: true };
+for (const h of W.HOUSES) run('house ' + h.id, h.make(), all(), full);
+for (const h of C.CHURCHES) run('church ' + h.id, h.make(), [...all(), ['kivagott', 0.5, 0, false, true]], full);
+for (const [id, name, n] of W.emptyLots) run('empty ' + id, L.emptyLot('telek', name, n, n), all().slice(0, 2), full);
+let uid = 0; const stair = (l, n, id) => { const s = S.stairSpot(l, n, id); if (s) { const k = 'st' + uid++; l.objects[k] = { id: k, defId: id, ...s, colors: ['#a8794e', '#f3efe8'], state: {} }; } return !!s; };
+for (const h of W.HOUSES) for (const mode of ['one', 'two', 'open']) { const l = h.make(); S.addStorey(l, false); const a = stair(l, 0, 'lepcso'); let b = false; if (mode != 'one') { S.addStorey(l, mode == 'open'); if (mode == 'two') b = stair(l, 1, 'lepcsomodern'); else for (let x = 9; x < 14; x++) for (let z = 8; z < 12; z++) l.tiles[L.idx(l, x, z + 2 * L.stride(l))] = { pattern: 'csempe', color: '#dfe6e6' }; } console.log(h.id, mode, 'levels', L.levels(l), 'stairs', a, b); if (mode == 'two') l.roof = { kind: 'kontyolt', pattern: 'pala', color: '#5b626b', pitch: 0.95 };
+  run(`${h.id} storeys ${mode}`, l, [...all(0).slice(0, 5), ...all(1).slice(0, 5), ...(mode == 'one' ? [] : all(2)), ['kivagott', 0.5, 1, true]], { ...full, grass: [1] }); }
+// every door and window on all four sides, with own and with chosen colours, at house and church height
+const F1 = ['parketta', '#c99f70'], W1 = ['csikos', '#f3e6d2'], sides = b => [['h', 5, 4], ['h', 7, 9], ['v', 4, 6], ['v', 10, 7]];
+for (const [kind, list] of [['ajto', O.DOORS], ['ablak', O.WINDOWS]]) for (const D of [...list, { id: 'ismeretlen' }]) for (const tall of [false, true]) {
+  const b = new W.Builder('t', 't', 14, 14); b.room(4, 4, 6, 5, F1, W1).facade('tegla', '#b0664a').room(4, 4, 3, 5, ['csempe', '#dfe6e6'], ['mintas', '#d8e2dc']); const l = b.lot; if (tall) l.wallH = 5.5; [...sides(), ['v', 7, 5], ['h', 6, 9]].forEach(([o, x, z], i) => { const w = l.walls[L.wallKey(o, x, z)]; w.kind = kind; w.variant = D.id; if (i % 2) { w.color = '#336699'; w.color2 = '#aa5500'; } }); run(`${kind} ${D.id}${tall ? ' tall' : ''}`, l, few, { piece: true });
+}
+// roofs: floor plans x kind x turn
+const plan = (rects, up = []) => { const b = new W.Builder('r', 'r', 16, 16); for (const [x, z, w, d] of rects) b.room(x, z, w, d, F1, W1); b.facade('kotomb', '#ddcfb2'); const l = b.lot; if (up.length) { L.setLevels(l, 2); const S1 = L.stride(l); for (const [x, z, w, d] of up) for (let i = x; i < x + w; i++) for (let j = z; j < z + d; j++) { l.tiles[L.idx(l, i, j + S1)] = { pattern: 'deszka', color: '#8a6a4b' }; for (let k = 0; k < 4; k++) { const nx = i + L.DIRS[k][0], nz = j + L.DIRS[k][1]; if (nx >= x && nx < x + w && nz >= z && nz < z + d) continue; l.walls[L.edgeKey(i, j + S1, k)] = { kind: 'fal', variant: 'alap', patternA: 'sima', colorA: '#efe4d2', patternB: 'fa', colorB: '#a9784f' }; } } } return l; };
+const plans = { rect: [[[3, 4, 8, 5]]], tall: [[[3, 2, 4, 11]]], square: [[[4, 4, 6, 6]]], L: [[[2, 2, 9, 4], [2, 6, 4, 7]]], U: [[[2, 2, 3, 10], [5, 9, 5, 3], [10, 2, 3, 10]]], T: [[[2, 2, 12, 4], [6, 6, 4, 7]]], two: [[[1, 1, 4, 4], [9, 8, 6, 5]]], yard: [[[3, 3, 9, 2], [3, 5, 2, 5], [10, 5, 2, 5], [3, 10, 9, 2]]], one: [[[7, 7, 1, 1]]], edge: [[[0, 0, 6, 5], [12, 12, 4, 4]]], step: [[[2, 3, 10, 7]], [[2, 3, 5, 7]]], tower: [[[2, 3, 10, 7]], [[5, 5, 3, 3]]], over: [[[4, 4, 6, 6]], [[4, 4, 6, 6]]] };
+const PAT = ['cserep', 'hodfarku', 'pala', 'zsindely', 'lemez', 'nad', 'zoldteto']; let pn = 0;
+for (const [id, p] of Object.entries(plans)) for (const kind of ['nyereg', 'kontyolt', 'felnyereg', 'lapos', 'nincs']) for (const turn of [false, true]) for (const pitch of [0.35, 0.95]) {
+  const l = plan(...p); l.roof = { kind, pattern: PAT[pn++ % 7], color: ['#a5583f', '#5b626b'][pn % 2], pitch }; if (turn) l.roof.turn = true; const [x, z, w, d] = p[0][0]; if (w > 2) { l.objects.k1 = { id: 'k1', defId: pn % 2 ? 'kandallo' : 'modernkandallo', x: x + 1, z, rot: 0, colors: ['#b9aa98', '#4b3226'], state: {} }; l.objects.k2 = { id: 'k2', defId: 'kandallo', x, z: z + 1, rot: 1, colors: ['#b9aa98', '#4b3226'], state: {} }; }
+  run(`roof ${id} ${kind} ${turn ? 'turned' : ''} ${pitch}`, l, [['fel', 0.5, 0]], { walls: false });
+}
+// random mess of walls, tiles and storeys
+for (let s = 1; s <= 30; s++) {
+  const r = rng(s * 77), w = 6 + Math.floor(r() * 9), d = 6 + Math.floor(r() * 9), l = L.emptyLot('m', 'm', w, d), pick = a => a[Math.floor(r() * a.length)], P = [['sima', '#efe4d2'], ['tegla', '#b0664a'], ['csikos', '#8fa3d8'], ['fa', '#a9784f']]; if (s % 3) L.setLevels(l, 1 + (s % 3)); const dens = 0.25 + r() * 0.5;
+  for (let i = 0; i < l.tiles.length; i++) if (r() < 0.6) { const [pattern, color] = pick(P); l.tiles[i] = { pattern, color }; } for (let n = 0; n < L.levels(l); n++) for (let z = 0; z <= d; z++) for (let x = 0; x <= w; x++) for (const o of ['h', 'v']) if ((o == 'h' ? x < w : z < d) && r() < dens) { const a = pick(P), b = pick(P), k = r() < 0.7 ? 'fal' : r() < 0.5 ? 'ajto' : 'ablak'; l.walls[L.wallKey(o, x, z + n * L.stride(l))] = { kind: k, variant: k == 'fal' ? 'alap' : pick(k == 'ajto' ? O.DOORS : O.WINDOWS).id, patternA: a[0], colorA: a[1], patternB: b[0], colorB: b[1] }; }
+  l.roof = { kind: pick(['nyereg', 'kontyolt', 'felnyereg', 'lapos']), pattern: pick(PAT), color: '#8f4a36', pitch: pick([0.35, 0.6, 0.95]), turn: r() < 0.5 }; for (let i = 0; i < 14; i++) { const id = pick(['kandallo', 'falikep', 'csillar', 'szek', 'lepcso', 'fa', 'agyas', 'medence', 'akvarium', 'allolampa', 'szonyeg']); if (!(id in OBJ)) continue; const D = OBJ[id], k = 'o' + i; l.objects[k] = { id: k, defId: id, x: Math.floor(r() * (w - D.w)), z: Math.floor(r() * (d - D.d)) + Math.floor(r() * L.levels(l)) * L.stride(l), rot: Math.floor(r() * 4), colors: [...D.colors], state: r() < 0.3 ? { off: true } : {} }; }
+  run('random ' + s, l, [...few, ['kivagott', 1.2, L.levels(l) - 1], ['kivagott', 5.1, L.levels(l) - 1, true]], { objects: true, grass: [1] });
+}
+
+
+closeSync(fd); writeFileSync(join(out, 'index.json'), JSON.stringify(cases)); console.log(nCase + ' lots, ' + Math.round((at * 4) / 1e6) + ' MB'); await ts.close();

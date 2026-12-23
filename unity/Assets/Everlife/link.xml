@@ -1,0 +1,5 @@
+<linker>
+  <!-- Saves and data tables are read by field name, so these must not be stripped from phone builds. -->
+  <assembly fullname="Everlife.Core" preserve="all"/>
+  <assembly fullname="Everlife.People" preserve="all"/>
+</linker>

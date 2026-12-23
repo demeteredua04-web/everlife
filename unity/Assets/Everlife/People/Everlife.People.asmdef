@@ -1,0 +1,7 @@
+{
+  "name": "Everlife.People",
+  "rootNamespace": "Everlife.People",
+  "references": ["Everlife.Core", "Everlife.Geometry"],
+  "noEngineReferences": true,
+  "autoReferenced": true
+}
