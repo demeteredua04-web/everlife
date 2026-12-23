@@ -1,0 +1,19 @@
+import type { LifeStage } from '../core/types';
+export interface CareerDef { id: string; name: string; start: number; end: number; days: number[]; wage: number; skill: string; titles: string[]; stages: LifeStage[] }
+const ADULT: LifeStage[] = ['ifjuFelnott', 'felnott', 'idos'];
+export const CAREERS: CareerDef[] = [
+  { id: 'iroda', name: 'Irodai munka', start: 9, end: 17, days: [0, 1, 2, 3, 4], wage: 25, skill: 'logika', stages: ADULT, titles: ['Gyakornok', 'Iktató', 'Ügyintéző', 'Asszisztens', 'Előadó', 'Főelőadó', 'Csoportvezető', 'Osztályvezető', 'Igazgatóhelyettes', 'Igazgató'] },
+  { id: 'szakacs', name: 'Szakács', start: 11, end: 19, days: [2, 3, 4, 5, 6], wage: 22, skill: 'fozes', stages: ADULT, titles: ['Mosogató', 'Konyhai kisegítő', 'Zöldségelőkészítő', 'Segédszakács', 'Szakács', 'Mártásfelelős', 'Séfhelyettes', 'Séf', 'Sztárséf', 'Étteremtulajdonos'] },
+  { id: 'orvos', name: 'Ápoló, orvos', start: 7, end: 15, days: [0, 1, 2, 3, 4], wage: 28, skill: 'logika', stages: ADULT, titles: ['Önkéntes', 'Betegkísérő', 'Segédápoló', 'Ápoló', 'Főnővér, főápoló', 'Rezidens', 'Szakorvos', 'Adjunktus', 'Főorvos', 'Kórházigazgató'] },
+  { id: 'programozo', name: 'Programozó', start: 10, end: 18, days: [0, 1, 2, 3, 4], wage: 30, skill: 'programozas', stages: ADULT, titles: ['Tesztelő', 'Junior fejlesztő', 'Fejlesztő', 'Webfejlesztő', 'Senior fejlesztő', 'Rendszertervező', 'Csapatvezető', 'Vezető fejlesztő', 'Műszaki igazgató', 'Cégalapító'] },
+  { id: 'tanar', name: 'Tanár', start: 8, end: 16, days: [0, 1, 2, 3, 4], wage: 24, skill: 'karizma', stages: ADULT, titles: ['Napközis segítő', 'Korrepetitor', 'Helyettes tanár', 'Tanár', 'Osztályfőnök', 'Szaktanár', 'Munkaközösség-vezető', 'Igazgatóhelyettes', 'Iskolaigazgató', 'Professzor'] },
+  { id: 'muvesz', name: 'Művész', start: 12, end: 18, days: [1, 2, 3, 4, 5], wage: 20, skill: 'festes', stages: ADULT, titles: ['Ecsetmosó', 'Vázlatoló', 'Illusztrátor', 'Dekoratőr', 'Festő', 'Kiállító művész', 'Keresett festő', 'Galériás', 'Díjnyertes művész', 'Kortárs mester'] },
+  { id: 'zenesz', name: 'Zenész', start: 18, end: 24, days: [3, 4, 5, 6], wage: 20, skill: 'zene', stages: ADULT, titles: ['Hangszercipelő', 'Utcazenész', 'Kisegítő zenész', 'Zenekari tag', 'Szólista', 'Dalszerző', 'Lemezes előadó', 'Rádiós sláger', 'Koncertsztár', 'Zenei legenda'] },
+  { id: 'sportolo', name: 'Sportoló', start: 8, end: 14, days: [0, 1, 2, 3, 4, 5], wage: 24, skill: 'sport', stages: ADULT, titles: ['Labdaszedő', 'Cserejátékos', 'Csapattag', 'Kezdőjátékos', 'Csapatkapitány', 'Megyei bajnok', 'Országos bajnok', 'Válogatott', 'Világbajnok', 'Olimpikon'] },
+  { id: 'kertesz', name: 'Kertész', start: 7, end: 13, days: [0, 1, 2, 3, 4], wage: 20, skill: 'kerteszkedes', stages: ADULT, titles: ['Gyomláló', 'Palántázó', 'Parkgondozó', 'Kertész', 'Virágkötő', 'Tájrendező', 'Főkertész', 'Kerttervező', 'Botanikus', 'Arborétum-igazgató'] },
+  { id: 'uzlet', name: 'Üzletember', start: 9, end: 18, days: [0, 1, 2, 3, 4], wage: 32, skill: 'karizma', stages: ADULT, titles: ['Kávéhordó', 'Telefonos értékesítő', 'Értékesítő', 'Üzletkötő', 'Kulcsügyfél-felelős', 'Területi vezető', 'Kereskedelmi vezető', 'Ügyvezető', 'Vezérigazgató', 'Cégbirodalom feje'] },
+  { id: 'bolti', name: 'Bolti eladó (diákmunka)', start: 15, end: 18, days: [0, 2, 4], wage: 14, skill: 'karizma', stages: ['kamasz'], titles: ['Árufeltöltő', 'Eladó', 'Pénztáros'] },
+  { id: 'felszolgalo', name: 'Felszolgáló (diákmunka)', start: 10, end: 15, days: [5, 6], wage: 15, skill: 'fozes', stages: ['kamasz'], titles: ['Kisegítő', 'Pincér', 'Műszakvezető'] },
+];
+export const CAREER = Object.fromEntries(CAREERS.map(c => [c.id, c]));
+export const SCHOOL = { ovodas: { start: 8, end: 12, name: 'óvoda' }, kisiskolas: { start: 8, end: 14, name: 'iskola' }, kamasz: { start: 8, end: 14, name: 'középiskola' } } as const;

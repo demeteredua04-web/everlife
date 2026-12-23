@@ -1,0 +1,2 @@
+import http from 'node:http';import fs from 'node:fs';
+http.createServer((q,r)=>{if(q.url!=='/'){console.log('KÉRÉS',q.url);r.writeHead(404);return r.end();}r.writeHead(200,{'content-type':'text/html','content-security-policy':"default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; media-src data: blob:"});fs.createReadStream('everlife.html').pipe(r);}).listen(5190,'127.0.0.1');
