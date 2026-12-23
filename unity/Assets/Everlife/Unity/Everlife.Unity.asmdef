@@ -1,0 +1,6 @@
+{
+  "name": "Everlife.Unity",
+  "rootNamespace": "Everlife.Unity",
+  "references": ["Everlife.Core", "Everlife.Geometry", "Everlife.Building", "Everlife.People", "Everlife.Game", "Everlife.Nature", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
+  "autoReferenced": true
+}

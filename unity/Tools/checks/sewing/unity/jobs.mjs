@@ -1,0 +1,18 @@
+// The pictures to compare: node jobs.mjs > jobs.json
+const J = [], body = { y: 0.5, d: 4.6, yaw: 25, w: 340, h: 560 }, near = { y: 0.72, d: 1.5, yaw: 25, w: 340, h: 560 }, add = (name, g, wear, o = {}) => J.push({ name, g, wear, ...body, ...o });
+// one garment for each of the fifteen fabrics, whole and close
+const F = { pamut: ['male', ['bo_polo', '', '#2f6f7e'], ['chino']], bordas: ['female', ['garbos_dudor'], ['trapez_farmer']], kotott: ['female', ['bordas_triko'], ['gombolt_kardigan', '', '#c9745a'], ['trapez_farmer']], csavart: ['female', ['csavart_pulover'], ['trapez_farmer']], farmer: ['female', ['bordas_triko'], ['farmerdzseki'], ['trapez_farmer']], szaten: ['female', ['szaten_pantos'], ['finomharisnya']], bor: ['male', ['bo_polo'], ['bordzseki'], ['eles_nadrag']], gyapju: ['female', ['bo_pulover', '', '#8aa58c'], ['leggings_magas']],
+  pufi: ['male', ['bo_polo'], ['pufikabat', '', '#c23a3a'], ['chino']], szovet: ['male', ['len_ing'], ['ferfi_zako'], ['eles_nadrag']], sport: ['female', ['bordas_triko'], ['bomber', '', '#5b6144'], ['leggings_magas']], barany: ['female', ['bordas_triko'], ['baranybunda'], ['trapez_farmer']], csipke: ['male', ['alba']], harisnya: ['female', ['bordas_triko'], ['egyenes_midi', '', '#7a2f3d'], ['finomharisnya'], ['pantos_topan']], selyem: ['female', ['fodros_bluz', '', '#dd8fa8'], ['trapez_farmer']] };
+for (const [f, [g, ...w]] of Object.entries(F)) { add('a-' + f, g, w); add('b-' + f, g, w, f === 'csipke' || f === 'harisnya' ? { ...near, y: 0.2 } : f === 'farmer' ? { ...near, y: 0.55 } : near); }
+// twelve patterns on the same dress
+for (const p of ['sima', 'pottyos', 'csikos', 'hajszal', 'kockas', 'skot', 'viragos', 'aprovirag', 'cseresznye', 'csillagos', 'oldalcsik', 'halszalka']) add('c-' + p, 'female', [['hosszu_egyszeru', p, '#efe6cf', '#7a2f3d']], { ...near, y: 0.62, d: 1.9, yaw: 60 });
+// vestments, front and back
+for (const [v, r] of [['romai_feher', 'alba'], ['romai_bordo', 'alba'], ['gotikus', 'alba'], ['felon_arany', 'sticharion'], ['felon_kek', 'reverenda']]) for (const [k, yaw] of [['elol', 15], ['hatul', 195]]) add('d-' + v + '-' + k, 'male', [[r]], { yaw, set: { vest: v } });
+// stockings: none, skin-coloured, dark, red, white
+for (const [n, w] of [['nelkul', []], ['bor', [['borharisnya']]], ['sotet', [['finomharisnya']]], ['piros', [['finomharisnya', '', '#7a2f3d']]], ['feher', [['finomharisnya', '', '#f4f0e8']]]]) add('g-' + n, 'female', [['bordas_triko'], ['rakott_midi', '', '#44597a'], ...w, ['pantos_topan']], { ...near, y: 0.2 });
+// headwear, seams, trims, other bodies
+const head = { y: 0.9, d: 1.3 }; add('e-kendo', 'female', [['bordas_triko'], ['trapez_farmer'], ['fejkendo', 'aprovirag', '#f4f0e8', '#c23a3a']], head); add('e-csipkekendo', 'female', [['fodros_bluz'], ['trapez_farmer'], ['csipkekendo']], { ...head, yaw: 120 }); add('e-sapka', 'male', [['bo_polo'], ['chino'], ['kotott_sapka', 'csikos'], ['sal', 'skot']], head); add('e-masni', 'female', [['bordas_triko'], ['trapez_farmer'], ['hajmasni']], { ...head, yaw: 150 });
+add('f-gyerek', 'female', [['viragos_nyari', 'cseresznye', '#a9c0cf', '#c23a3a']], { stage: 'kisiskolas', d: 3.4 }); add('f-kover', 'male', [['flanel', 'kockas'], ['egyenes_farmer']], { set: { morphs: { fat: 1, belly: 1 } } }); add('f-idos', 'female', [['bo_pulover', '', '#7a2f3d'], ['rakott_midi', 'skot'], ['borharisnya'], ['mokaszin']], { stage: 'idos' });
+// each light alone, on matt cotton and on smooth leather
+for (const l of ['0', '1', '2', 'dome', 'env']) for (const f of ['pamut', 'bor', 'szovet']) { const [g, ...w] = F[f]; add('l-' + f + '-' + l, g, w, { light: l }); }
+process.stdout.write(JSON.stringify(J));

@@ -1,0 +1,7 @@
+{
+  "name": "Everlife.Editor",
+  "rootNamespace": "Everlife.EditorTools",
+  "references": ["Everlife.Core", "Everlife.Geometry", "Everlife.Building", "Everlife.People", "Everlife.Game", "Everlife.Unity", "Everlife.Nature", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": true
+}

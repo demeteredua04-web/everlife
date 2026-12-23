@@ -1,0 +1,7 @@
+#!/bin/bash
+# Compares hair and jewellery with the original. "run.sh texture" compares the hair, beard and brow pictures. Usage (Git Bash, any folder): run.sh [hair|jewel] [quick|full] [parallel runs] [table = also size and time per style]
+set -e; here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../../.." && pwd)"; src="$root/.."; out="$LOCALAPPDATA/Temp/ev/hair"; what="${1:-hair}"; size="${2:-quick}"; n="${3:-1}"; A="$root/Assets/Everlife"; mkdir -p "$out"
+if [ "$what" = texture ]; then "$root/Tools/build.sh" "$out/texture.exe" "$A/Core/Js.cs" "$A/People/HairTexture.cs" "$here/CheckTexture.cs"; cd "$src"; set -o pipefail; node "$(cygpath -w "$here/texture.mjs")" "$(cygpath -w "$A/Textures/people")" | "$out/texture.exe"; exit $?; fi
+files=("$A/Core/Js.cs" "$A/Core/Json.cs" "$A/Core/Types.cs" "$A/Core/Db.cs" "$A/Core/World" "$A/Geometry" "$A/People/Contracts.cs" "$A"/People/Hair*.cs "$here/Check.cs"); [ "$what" = jewel ] && files+=("$A"/People/Jewel*.cs "$A/People/Fingers.cs" "$A/People/Shape.cs" "$A/People/Looks.cs" "$A/People/Regions.cs" "$here/CheckJewel.cs")
+"$root/Tools/build.sh" "$out/$what.exe" "${files[@]}"; cd "$src"; data="$(cygpath -w "$A/Resources/everlife-data.json")"; people="$(cygpath -w "$src/src/assets/people/people.bin")"
+for ((i = 0; i < n; i++)); do node "$(cygpath -w "$here/record.mjs")" "$what" "$size" "$i" "$n" | "$out/$what.exe" "$data" "$people" "$4" > "$out/$what-$size-$i.txt" & done; code=0; for j in $(jobs -p); do wait "$j" || code=1; done; cat "$out/$what-$size"-*.txt; exit $code

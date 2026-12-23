@@ -12,6 +12,17 @@ Az Everlife bútorai, házai, templomai, szentképei, papi ruhái, a varrt ruhad
 
 A betűk az eszköz saját rendszerbetűi, a játék nem tartalmaz betűkészletet.
 
+## A Unity-változatban (`unity` mappa)
+
+Ugyanazok a saját és MakeHuman-darabok, mint fent, átalakítva, és ezek:
+
+| Mi | Licenc | Forrás |
+|---|---|---|
+| Fényképezett felületek (fa, szövet, vakolat, csempe…) az élethű képhez, lista: `unity/Tools/get-photos.mjs` | CC0 | https://polyhaven.com |
+| Részletes bútorok és tárgyak az élethű képhez, lista: `unity/Tools/get-furniture.mjs` | CC0 | https://polyhaven.com |
+
+A növények, a fű, a hegyek és a ruharedők képei saját munkák, a `unity/Tools` programjai készítik őket. A játék a Unity motorral készül; a Unity nincs a tárolóban, a saját feltételei szerint használható.
+
 ## Csak a fejlesztéshez (nincs benne a játékban)
 
 | Mi | Licenc |

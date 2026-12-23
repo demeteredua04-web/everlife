@@ -1,0 +1,13 @@
+// Lets a family live for some days in every house and prints what happened. Finds crashes, not differences.
+using System; using System.Collections.Generic; using System.Diagnostics; using System.IO; using System.Linq; using Everlife.Core;
+static class Program { static int Main(string[] a) {
+  Db.Load(File.ReadAllText(a[0])); int days = a.Length > 1 ? int.Parse(a[1]) : 7, bad = 0; AppDomain.MonitoringIsEnabled = true;
+  foreach (var h in Db.T.HOUSES) try {
+    uint seed = 7; Js.Random = Js.Rng(seed); var mum = Create.NewSim("female", "felnott", "Kovács"); var dad = Create.NewSim("male", "felnott", "Kovács"); var kid = Create.NewSim("female", "kisiskolas", "Kovács"); kid.parentIds = new List<string> { mum.id, dad.id }; mum.partnerId = dad.id; dad.partnerId = mum.id;
+    var st = Create.NewGame("Kovács", new List<Sim> { mum, dad, kid }, h.Make(), 5000); var e = new Engine(st); int notes = 0; var kinds = new Dictionary<string, int>(); e.OnEvent = v => { notes++; kinds.TryGetValue(v.kind, out int n); kinds[v.kind] = n + 1; }; e.SetCareer(dad, Db.T.CAREERS[0].id); mum.pregnancy = new Pregnancy { daysLeft = 3, otherParentId = dad.id };
+    long m0 = AppDomain.CurrentDomain.MonitoringTotalAllocatedMemorySize; var w = Stopwatch.StartNew(); int steps = days * 1440 * 10; for (int i = 0; i < steps; i++) e.Step(0.1); w.Stop();
+    Console.WriteLine(h.id + ": day " + st.time.day + ", family " + e.Members.Count + ", money " + st.money + ", notes " + notes + " (" + string.Join(", ", kinds.Select(k => k.Key + " " + k.Value)) + "), mood " + string.Join("/", e.Members.Select(s => Js.Round(Rules.Mood(s, e.Now)))) + ", " + (w.Elapsed.TotalMilliseconds * 1000 / steps).ToString("0.0") + " µs and " + (AppDomain.CurrentDomain.MonitoringTotalAllocatedMemorySize - m0) / steps + " bytes per step");
+    var back = Saves.FromCode(Saves.ToCode(st)); string x1 = Json.Write(back.sims), x2 = Json.Write(st.sims); if (x1 != x2) { int k = 0; while (k < x1.Length && k < x2.Length && x1[k] == x2[k]) k++; Console.WriteLine("  save round trip differs:\n   loaded " + x1.Substring(Math.Max(0, k - 120), Math.Min(220, x1.Length - Math.Max(0, k - 120))) + "\n   saved  " + x2.Substring(Math.Max(0, k - 120), Math.Min(220, x2.Length - Math.Max(0, k - 120)))); bad++; }
+    int church = 0; foreach (var c in Db.T.CHURCHES) { if (e.st.outing != null) e.GoHome(); if (e.GoOut(c.id, new List<string> { mum.id, dad.id })) { church++; for (int i = 0; i < 1200; i++) e.Step(0.1); } } if (e.st.outing != null) e.GoHome(); Console.WriteLine("  churches visited: " + church);
+  } catch (Exception x) { bad++; Console.WriteLine(h.id + ": " + x); }
+  return bad; } }
